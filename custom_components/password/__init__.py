@@ -61,10 +61,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ])
         domain_data['static_registered'] = True
 
-    try:
-        async_remove_panel(hass, DOMAIN)
-    except Exception:  # 面板尚未注册
-        pass
+    # async_register_panel 内部用 update=False，url_path 已存在时会抛 ValueError，
+    # 所以重载前要先移除旧面板。冷启动时面板不存在，async_remove_panel 默认
+    # warn_if_unknown=True 会打出 "Removing unknown panel password" 警告，
+    # 这里显式关掉它——面板不存在时直接跳过即可，不需要警告。
+    async_remove_panel(hass, DOMAIN, warn_if_unknown=False)
 
     await panel_custom.async_register_panel(
         hass,
@@ -80,8 +81,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    try:
-        async_remove_panel(hass, DOMAIN)
-    except Exception as err:
-        _LOGGER.debug('移除面板失败：%s', err)
+    async_remove_panel(hass, DOMAIN, warn_if_unknown=False)
     return True
